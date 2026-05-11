@@ -1,0 +1,158 @@
+#include <LiquidCrystal_I2C.h>
+
+// LCD I2C
+LiquidCrystal_I2C tela(0x20, 16, 2);
+
+// Sensores
+int pinoTMP = A0;
+int pinoUmidade = A1;
+
+// Botão
+const int BOTAO = 7;
+bool sistemaLigado = true;
+
+// LEDs
+const int LED_VERDE = 9;
+const int LED_VERMELHO = 8;
+
+// Controle
+int contador = 0;
+
+void setup()
+{
+  pinMode(BOTAO, INPUT_PULLUP);
+
+  pinMode(LED_VERDE, OUTPUT);
+  pinMode(LED_VERMELHO, OUTPUT);
+
+  Serial.begin(9600);
+
+  tela.init();
+  tela.backlight();
+
+  telaInicial();
+}
+
+void loop()
+{
+  delay(500);
+
+  verificarBotao();
+
+  if (!sistemaLigado) {
+    telaOFF();
+    desligarLEDs();
+    return;
+  }
+
+  float temperatura = lerTemperatura();
+  int umidadeBruta = analogRead(pinoUmidade);
+
+  // Converte para %
+  int umidade = map(umidadeBruta, 1023, 0, 0, 100);
+
+  contador++;
+
+  if (contador <= 5) {
+    mostrarTemperatura(temperatura);
+  }
+  else if (contador <= 10) {
+    mostrarUmidade(umidade);
+  }
+  else {
+    mostrarAlertas(temperatura, umidade);
+  }
+
+  controlarLEDs(temperatura, umidade);
+
+  if (contador > 15) contador = 0;
+}
+
+// ================= FUNÇÕES =================
+
+void verificarBotao() {
+  static bool ultimoEstado = HIGH;
+  bool estado = digitalRead(BOTAO);
+
+  if (estado == LOW && ultimoEstado == HIGH) {
+    sistemaLigado = !sistemaLigado;
+    delay(200);
+  }
+
+  ultimoEstado = estado;
+}
+
+float lerTemperatura() {
+  int leitura = analogRead(pinoTMP);
+  float tensao = leitura * 5.0 / 1024.0;
+  return (tensao - 0.5) * 100.0;
+}
+
+void telaInicial() {
+  tela.clear();
+  tela.setCursor(2, 0);
+  tela.print("ClimaSense");
+  tela.setCursor(3, 1);
+  tela.print("Monitor");
+}
+
+void telaOFF() {
+  tela.clear();
+  tela.setCursor(3, 0);
+  tela.print("Sistema");
+  tela.setCursor(5, 1);
+  tela.print("OFF");
+}
+
+void mostrarTemperatura(float temp) {
+  tela.clear();
+  tela.setCursor(0, 0);
+  tela.print("Temperatura");
+  tela.setCursor(0, 1);
+  tela.print(temp);
+  tela.print(" C");
+}
+
+void mostrarUmidade(int umidade) {
+  tela.clear();
+  tela.setCursor(0, 0);
+  tela.print("Umidade Solo");
+  tela.setCursor(0, 1);
+  tela.print(umidade);
+  tela.print("%");
+}
+
+void mostrarAlertas(float temp, int umidade) {
+  tela.clear();
+
+  if (temp > 35) {
+    tela.setCursor(0, 0);
+    tela.print("Temp Alta!");
+  }
+
+  if (umidade < 30) {
+    tela.setCursor(0, 1);
+    tela.print("Solo seco!");
+  }
+
+  if (temp <= 30 && umidade >= 30) {
+    tela.setCursor(0, 0);
+    tela.print("Ambiente OK");
+  }
+}
+
+void controlarLEDs(float temp, int umidade) {
+
+  if (temp > 35 || umidade < 30) {
+    digitalWrite(LED_VERMELHO, HIGH);
+    digitalWrite(LED_VERDE, LOW);
+  } else {
+    digitalWrite(LED_VERDE, HIGH);
+    digitalWrite(LED_VERMELHO, LOW);
+  }
+}
+
+void desligarLEDs() {
+  digitalWrite(LED_VERDE, LOW);
+  digitalWrite(LED_VERMELHO, LOW);
+}
